@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Fruits Challenge - Oral</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600&display=swap');
+        
+        body {
+            font-family: 'Fredoka', sans-serif;
+            background: linear-gradient(135deg, #10b981 0%, #047857 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow-x: hidden;
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 2rem;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.3);
+        }
+
+        .voice-active {
+            animation: pulse-border 1.5s infinite;
+        }
+
+        @keyframes pulse-border {
+            0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.6); }
+            70% { box-shadow: 0 0 0 20px rgba(239, 68, 68, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+        }
+
+        .animal-img {
+            max-height: 200px;
+            transition: transform 0.3s ease;
+        }
+
+        .animal-img:hover {
+            transform: scale(1.05);
+        }
+    </style>
+</head>
+<body class="p-4">
+
+    <!-- Écran de démarrage -->
+    <div id="start-screen" class="glass-card p-10 text-center max-w-md w-full border-4 border-white/50">
+        <div class="text-8xl mb-6">🍍</div>
+        <h1 class="text-4xl font-bold text-green-700 mb-2 italic">The Animal Challenge</h1>
+        <p class="text-gray-600 mb-8 text-xl font-medium">Es-tu prêt à nommer les fruits en anglais ?</p>
+        <button onclick="startGame()" class="bg-gradient-to-r from-green-500 to-emerald-600 hover:scale-105 transform text-white font-bold py-4 px-10 rounded-2xl w-full text-2xl shadow-xl transition-all">
+            START! 🚀
+        </button>
+    </div>
+
+    <!-- Interface du jeu -->
+    <div id="game-screen" class="hidden w-full max-w-md">
+        <div class="glass-card p-8 text-center relative border-4 border-white/50">
+            
+            <div class="flex justify-between items-center mb-6">
+                <div class="bg-yellow-100 text-yellow-700 px-4 py-2 rounded-full font-bold shadow-sm flex items-center gap-2">
+                    <span>Score:</span> <span id="score">0</span> ⭐
+                </div>
+                <div class="bg-blue-100 text-blue-700 px-4 py-2 rounded-full font-bold shadow-sm">
+                    <span id="question-count">1</span> / 8
+                </div>
+            </div>
+
+            <!-- Zone image -->
+            <div id="animal-display" class="bg-white rounded-3xl p-6 mb-6 shadow-inner border-2 border-gray-100 min-h-[250px] flex flex-col items-center justify-center">
+                <img id="animal-target" src="" alt="Animal" class="animal-img object-contain mb-4">
+                <div id="status-label" class="text-2xl font-bold text-gray-800">What is this?</div>
+            </div>
+
+            <!-- Feedback Bulle -->
+            <div id="heard-bubble" class="hidden mb-6 p-4 bg-gray-50 rounded-2xl border-2 border-dashed border-gray-200 text-lg italic text-gray-500">
+                "..."
+            </div>
+
+            <!-- Boutons de contrôle -->
+            <div id="controls-normal" class="flex flex-col items-center gap-4">
+                <button id="mic-btn" onclick="startListening()" class="bg-red-500 hover:bg-red-600 text-white p-8 rounded-full shadow-lg transition-all transform active:scale-95">
+                    <svg id="mic-icon" xmlns="http://www.w3.org/2000/svg" class="h-10 w-10" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd" d="M7 4a3 3 0 016 0v4a3 3 0 11-6 0V4zm4 10.93A7.001 7.001 0 0017 8a1 1 0 10-2 0A5 5 0 015 8a1 1 0 00-2 0 7.001 7.001 0 005.93 6.93V17H6a1 1 0 100 2h8a1 1 0 100-2h-2.93v-2.07z" clip-rule="evenodd" />
+                    </svg>
+                </button>
+                <p class="text-sm font-semibold text-gray-400 uppercase tracking-widest">Appuie et parle</p>
+            </div>
+
+            <!-- Boutons d'erreur (masqués par défaut) -->
+            <div id="controls-error" class="hidden flex flex-col gap-3">
+                <button onclick="retryListening()" class="bg-orange-400 hover:bg-orange-500 text-white font-bold py-3 px-6 rounded-xl text-lg shadow-md transition-all">
+                    Retry! 🔁
+                </button>
+                <button onclick="revealAnswer()" class="bg-blue-500 hover:bg-blue-600 text-white font-bold py-3 px-6 rounded-xl text-lg shadow-md transition-all">
+                    Listen to answer 🔊
+                </button>
+            </div>
+
+            <!-- Bouton Suivant (masqué par défaut) -->
+            <button id="next-btn" onclick="nextQuestion()" class="hidden bg-green-500 hover:bg-green-600 text-white font-bold py-4 px-10 rounded-2xl w-full text-xl shadow-lg mt-4 animate-bounce">
+                Next fruit ➡️
+            </button>
+        </div>
+    </div>
+
+    <!-- Écran de fin -->
+    <div id="end-screen" class="hidden glass-card p-10 text-center max-w-md w-full border-4 border-white/50">
+        <div id="trophy" class="text-8xl mb-4">🏆</div>
+        <h2 class="text-4xl font-bold mb-2 text-gray-800" id="end-title">Finish!</h2>
+        <p id="final-result" class="text-2xl font-bold text-green-600 mb-6"></p>
+        <div id="rank-message" class="mb-8 p-5 bg-green-50 rounded-2xl text-green-800 font-semibold text-lg border border-green-100"></div>
+        <button onclick="location.reload()" class="bg-blue-600 text-white font-bold py-4 px-10 rounded-2xl w-full text-2xl shadow-lg hover:bg-blue-700 transition-all">
+            Play Again! 🔄
+        </button>
+    </div>
+
+    <script>
+        // Liste des fruits
+        const originalAnimals = [
+            { name: "an avocado", file: "an avocado.png" },
+            { name: "a passion fruit", file: "a passion fruit.png" },
+            { name: "a tangerine", file: "a tangerine.png" },
+            { name: "an orange", file: "an orange.png" },
+            { name: "a banana", file: "a banana.png" },
+            { name: "a mango", file: "a mango.png" },
+            { name: "a guava", file: "a guava.png" },
+            { name: "a pineapple", file: "a pineapple.png" }
+        ];
+
+        let gameAnimals = [];
+        let score = 0;
+        let currentIndex = 0;
+        let targetAnimal = null;
+        let isListening = false;
+
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        let recognition = null;
+
+        if (SpeechRecognition) {
+            recognition = new SpeechRecognition();
+            recognition.lang = 'en-US';
+            recognition.interimResults = false;
+
+            recognition.onresult = (event) => {
+                const speechResult = event.results[0][0].transcript.toLowerCase().trim();
+                handleVoiceInput(speechResult);
+            };
+
+            recognition.onspeechend = () => stopMicUI();
+            recognition.onerror = () => {
+                stopMicUI();
+                handleVoiceInput("");
+            };
+        }
+
+        function speak(text) {
+            window.speechSynthesis.cancel();
+            const msg = new SpeechSynthesisUtterance(text);
+            msg.lang = 'en-US';
+            msg.rate = 0.9;
+            window.speechSynthesis.speak(msg);
+        }
+
+        function startGame() {
+            // Mélanger les images au début pour que chaque animal soit montré une fois aléatoirement
+            gameAnimals = [...originalAnimals].sort(() => Math.random() - 0.5);
+            
+            document.getElementById('start-screen').classList.add('hidden');
+            document.getElementById('game-screen').classList.remove('hidden');
+            loadQuestion();
+        }
+
+        function loadQuestion() {
+            if (currentIndex >= gameAnimals.length) {
+                endGame();
+                return;
+            }
+
+            targetAnimal = gameAnimals[currentIndex];
+            
+            document.getElementById('question-count').innerText = (currentIndex + 1);
+            document.getElementById('animal-target').src = targetAnimal.file;
+            document.getElementById('status-label').innerText = "What is this?";
+            document.getElementById('status-label').className = "text-2xl font-bold text-gray-800";
+            document.getElementById('heard-bubble').classList.add('hidden');
+            
+            document.getElementById('controls-normal').classList.remove('hidden');
+            document.getElementById('controls-error').classList.add('hidden');
+            document.getElementById('next-btn').classList.add('hidden');
+            document.getElementById('mic-btn').disabled = false;
+        }
+
+        function startListening() {
+            if (!recognition || isListening) return;
+            try {
+                recognition.start();
+                isListening = true;
+                document.getElementById('mic-btn').classList.add('voice-active');
+                document.getElementById('status-label').innerText = "I'm listening...";
+            } catch (e) { console.error(e); }
+        }
+
+        function stopMicUI() {
+            isListening = false;
+            document.getElementById('mic-btn').classList.remove('voice-active');
+        }
+
+        function handleVoiceInput(result) {
+            const statusLabel = document.getElementById('status-label');
+            const heardBubble = document.getElementById('heard-bubble');
+            
+            heardBubble.innerText = result ? `I heard: "${result}"` : "I didn't hear anything...";
+            heardBubble.classList.remove('hidden');
+
+            const isCorrect = result.toLowerCase().includes(targetAnimal.name.toLowerCase());
+
+            if (isCorrect) {
+                score++;
+                document.getElementById('score').innerText = score;
+                statusLabel.innerText = "Yes! Well done! ✅";
+                statusLabel.classList.add('text-green-600');
+                
+                confetti({
+                    particleCount: 100,
+                    spread: 70,
+                    origin: { y: 0.6 }
+                });
+
+                speak(`Yes! It is ${targetAnimal.name}`);
+                
+                document.getElementById('controls-normal').classList.add('hidden');
+                document.getElementById('next-btn').classList.remove('hidden');
+            } else {
+                statusLabel.innerText = "Not quite... ❌";
+                statusLabel.classList.add('text-red-500');
+                
+                document.getElementById('controls-normal').classList.add('hidden');
+                document.getElementById('controls-error').classList.remove('hidden');
+            }
+        }
+
+        function retryListening() {
+            document.getElementById('controls-error').classList.add('hidden');
+            document.getElementById('controls-normal').classList.remove('hidden');
+            document.getElementById('status-label').innerText = "Try again!";
+            document.getElementById('status-label').className = "text-2xl font-bold text-gray-800";
+            document.getElementById('heard-bubble').classList.add('hidden');
+        }
+
+        function revealAnswer() {
+            speak(`The answer is: ${targetAnimal.name}`);
+            document.getElementById('status-label').innerText = `It's a ${targetAnimal.name}`;
+            document.getElementById('status-label').className = "text-2xl font-bold text-blue-600";
+            
+            document.getElementById('controls-error').classList.add('hidden');
+            document.getElementById('next-btn').classList.remove('hidden');
+        }
+
+        function nextQuestion() {
+            currentIndex++;
+            loadQuestion();
+        }
+
+        function endGame() {
+            document.getElementById('game-screen').classList.add('hidden');
+            document.getElementById('end-screen').classList.remove('hidden');
+            document.getElementById('final-result').innerText = `Tu as obtenu ${score} étoiles ! ⭐`;
+            
+            let rank = "";
+            let trophy = "🦁";
+            let title = "Bravo !";
+
+            if (score === 8) { 
+                title = "Perfect! 🏆";
+                rank = "Tu es un véritable expert des animaux !"; 
+                trophy = "🥇"; 
+            } else if (score >= 4) { 
+                title = "Very Good! 🌟";
+                rank = "Tu connais bien ton vocabulaire anglais !"; 
+                trophy = "🥈"; 
+            } else { 
+                title = "Keep going! 💪";
+                rank = "Continue de t'entraîner pour tous les retenir !"; 
+                trophy = "🥉"; 
+            }
+            
+            document.getElementById('end-title').innerText = title;
+            document.getElementById('rank-message').innerText = rank;
+            document.getElementById('trophy').innerText = trophy;
+
+            confetti({
+                particleCount: 150,
+                spread: 70,
+                origin: { y: 0.5 }
+            });
+        }
+    </script>
+</body>
+</html>
